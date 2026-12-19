@@ -18,3 +18,23 @@ test('Excluir no verificadas, fechas ambiguas y enlaces inválidos',()=>{
   const bad=[{eligible:false},{verified:false},{published:'ayer'},{published:'2026-12-19T10:00:00'},{url:'javascript:void(0)'},{score:11}];
   assert.equal(select(bad.map(x=>({...job(1),...x})),[],now).length,0);
 });
+import {delta} from './usage.mjs';
+import {cards} from './venezuela.mjs';
+import {evidence} from './hunt.mjs';
+test('contadores acumulados y reinicio',()=>{
+ const a={input_tokens:40,cached_input_tokens:10,output_tokens:2};
+ const b={input_tokens:65,cached_input_tokens:30,output_tokens:6};
+ assert.deepEqual(delta(a,b),{input:25,cached:20,fresh:5,output:4,total:29,uncachedPlusOutput:9});
+ assert.equal(delta(b,a),null);
+});
+test('la empresa y la oferta deben ser del portal',()=>{
+ const card='<article data-blind="false"><a href="/ofertas-de-trabajo/oferta-de-trabajo-ventas-remoto#id">ventas</a><a href="https://ve.computrabajo.com/empresas/ofertas-de-trabajo-de-agencia-123">A</a></article>';
+ assert.equal(cards(card).length,1);
+ assert.equal(cards(card.replace('false','true')).length,0);
+ assert.equal(cards(card.replace('ve.computrabajo.com','example.com')).length,0);
+});
+test('sin fuente directa o país no se verifica',()=>{
+ const j={open:true,source:'client',kind:'Freelance',statusEvidence:'Ficha activa',countryEvidence:'Venezuela',requirementsEvidence:'Excel básico',payEvidence:'Por proyecto'};
+ assert.ok(evidence(j));
+ for(const key of Object.keys(j)) assert.ok(!evidence({...j,[key]:undefined}));
+});

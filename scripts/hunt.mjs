@@ -2,6 +2,8 @@ import {existsSync, readFileSync, mkdirSync, writeFileSync, renameSync} from 'no
 import {resolve, join} from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
+import {meter} from './usage.mjs';
+import {regional} from './venezuela.mjs';
 
 const dir = import.meta.dirname;
 const engine = resolve(dir,'../../../../herramientas-empleo/career-ops');
@@ -41,35 +43,52 @@ export function select(rows,history=[],now=Date.now()){
   }
   return top;
 }
-function main(){
+const kinds=['Empleo con sueldo fijo','Comisiones','Freelance','Remuneración por confirmar'];
+export function evidence(j){
+  return kinds.includes(j.kind) && ['countryEvidence','statusEvidence','payEvidence','requirementsEvidence'].every(key=>typeof j[key]==='string'&&j[key].trim().length>=8)
+    && ['employer','client'].includes(j.source) && j.open===true;
+}
+async function main(){
   const [cmd,file,flag]=process.argv.slice(2);
+  const out=join(engine,'reports','daily-job-hunter');
+  if(cmd==='finish')return meter(out,'end');
   if(cmd==='scan'){
+    meter(out,'start');
     const env={...process.env,CAREER_OPS_CLI:'codex',CAREER_OPS_PORTALS:join(dir,'boards.yml'),CAREER_OPS_SCAN_CONCURRENCY:'3',CAREER_OPS_SCAN_HOST_CONCURRENCY:'2'};
-    const run=args=>spawnSync(process.execPath,args,{cwd:engine,env,encoding:'utf8',timeout:120000});
+    const run=args=>spawnSync(process.execPath,args,{cwd:engine,env,encoding:'utf8',timeout:240000,maxBuffer:16000000});
     const check=run(['doctor.mjs','--json']);
     if(check.error || check.status!==0) throw Error(check.error?.message || check.stderr || check.stdout);
     const info=JSON.parse(check.stdout);
     if(info.onboardingNeeded || info.dataRootError || info.unpersonalized.length) throw Error(JSON.stringify([info.missing,info.unpersonalized,info.dataRootError]));
     const scan=run(['scan.mjs','--json','--quiet','--dry-run','--since','7']);
-    if(scan.error) throw scan.error;
-    process.stdout.write(scan.stdout);
-    if(scan.status) console.error(scan.stderr.slice(-1600));
-    process.exitCode=scan.status??1;
+    // Start the regional workers after the synchronous scan so their pipes can drain.
+    const local=regional(out).catch(e=>({error:e.message}));
+    let receipt;
+    try{receipt=JSON.parse(scan.stdout)}catch{receipt={error:scan.error?.message||scan.stderr?.slice(-300)||'Sin respuesta'};}
+    writeFileSync(join(out,'scan.json'),JSON.stringify(receipt,null,2));
+    const {added_urls,filtered,version,dry_run,...summary}=receipt;
+    const regionalResult=await local;
+    console.log(JSON.stringify({careerOps:summary,regional:regionalResult}));
+    if(scan.status||receipt.error||!receipt.scanned||receipt.partial?.length||regionalResult.error||regionalResult.errors)process.exitCode=2;
     return;
   }
   if(cmd!=='report'||!file|| (flag && flag!=='--save')) throw Error('scan | report archivo.json [--save]');
   const {jobs,coverage}=read(file);
   if(!Array.isArray(jobs)||typeof coverage!=='string'||!coverage.trim()) throw Error('Faltan jobs o coverage');
-  const out=join(engine,'reports','daily-job-hunter');
   const hist=join(out,'history.json');
   const history=existsSync(hist)?read(hist):[];
   const now=Date.now();
-  const top=select(jobs,history,now);
+  const top=select(jobs.filter(j=>j&&evidence(j)),history,now);
   const stamp=new Date(now).toISOString();
   const lines=['# Daily Job Hunter · '+new Date(now).toLocaleString('es-VE',{timeZone:'America/Caracas'}),'',coverage,'',top.length+' oportunidades nuevas verificadas.'];
-  for(const [i,j] of top.entries()) lines.push('', '## '+(i+1)+'. '+j.title+' — '+j.company,'',
+  for(const kind of kinds){
+    const group=top.filter(j=>j.kind===kind);
+    if(!group.length)continue;
+    lines.push('','## '+kind);
+    for(const j of group) lines.push('', '### '+(top.indexOf(j)+1)+'. '+j.title+' — '+j.company,'',
     [j.location,j.salary||'Salario sin publicar',j.published,j.score+'/10'].join(' · '),'',
-    j.reason,'','Por revisar — '+j.gap,'','<'+j.url+'>');
+    j.reason,'',j.countryEvidence+' · '+j.statusEvidence,'',j.payEvidence+' · '+j.requirementsEvidence,'','Por revisar — '+j.gap,'','<'+j.url+'>');
+  }
   const report=lines.join('\n');
   if(flag==='--save'){
     mkdirSync(out,{recursive:true});
@@ -80,7 +99,8 @@ function main(){
     writeFileSync(tmp,JSON.stringify(history,null,2));
     renameSync(tmp,hist);
     console.error(path);
+    meter(out,'end');
   }
   console.log(report);
 }
-if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) main();
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) await main();

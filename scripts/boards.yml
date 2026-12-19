@@ -11,3 +11,90 @@ tracked_companies:
   - name: VirtualStaffing
     careers_url: https://apply.workable.com/virtualstaffing/
     enabled: true
+  - name: outwork staffing
+    careers_url: https://apply.workable.com/outwork-staffing
+    enabled: true
+  - name: whizz
+    careers_url: https://apply.workable.com/whizz
+    enabled: true
+  - name: the global talent co
+    careers_url: https://jobs.ashbyhq.com/the-global-talent-co
+    enabled: true
+  - name: latamcent
+    careers_url: https://jobs.ashbyhq.com/latamcent
+    enabled: true
+  - name: talentpop
+    careers_url: https://jobs.ashbyhq.com/talentpop
+    enabled: true
+  - name: atlas assistants
+    careers_url: https://jobs.ashbyhq.com/atlas-assistants
+    enabled: true
+  - name: hirehangar
+    careers_url: https://jobs.ashbyhq.com/hirehangar
+    enabled: true
+  - name: magic
+    careers_url: https://jobs.ashbyhq.com/magic
+    enabled: true
+  - name: testgorilla
+    careers_url: https://jobs.ashbyhq.com/testgorilla
+    enabled: true
+  - name: supabase
+    careers_url: https://jobs.ashbyhq.com/supabase
+    enabled: true
+  - name: clickhouse
+    careers_url: https://jobs.ashbyhq.com/clickhouse
+    enabled: true
+  - name: cloudbeds
+    careers_url: https://job-boards.greenhouse.io/cloudbeds
+    enabled: true
+  - name: canonical
+    careers_url: https://job-boards.greenhouse.io/canonical
+    enabled: true
+  - name: binance
+    careers_url: https://job-boards.greenhouse.io/binance
+    enabled: true
+  - name: testlio
+    careers_url: https://job-boards.greenhouse.io/testlio
+    enabled: true
+  - name: customerio
+    careers_url: https://job-boards.greenhouse.io/customerio
+    enabled: true
+  - name: wikimedia
+    careers_url: https://job-boards.greenhouse.io/wikimedia
+    enabled: true
+  - name: gitlab
+    careers_url: https://job-boards.greenhouse.io/gitlab
+    enabled: true
+  - name: payoneer
+    careers_url: https://job-boards.greenhouse.io/payoneer
+    enabled: true
+  - name: datacamp
+    careers_url: https://job-boards.greenhouse.io/datacamp
+    enabled: true
+  - name: mattermost
+    careers_url: https://job-boards.greenhouse.io/mattermost
+    enabled: true
+  - name: duolingo
+    careers_url: https://job-boards.greenhouse.io/duolingo
+    enabled: true
+  - name: grafanalabs
+    careers_url: https://job-boards.greenhouse.io/grafanalabs
+    enabled: true
+  - name: turing
+    careers_url: https://job-boards.greenhouse.io/turing
+    enabled: true
+  - name: invisibletech
+    careers_url: https://job-boards.greenhouse.io/invisibletech
+    enabled: true
+  - name: lodgify
+    careers_url: https://jobs.lever.co/lodgify
+    enabled: true
+  - name: jobgether
+    careers_url: https://jobs.lever.co/jobgether
+    enabled: true
+  - name: airalo
+    careers_url: https://jobs.lever.co/airalo
+    enabled: true
+  - name: gofluent
+    careers_url: https://jobs.lever.co/gofluent
+    enabled: true
