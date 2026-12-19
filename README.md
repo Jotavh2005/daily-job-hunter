@@ -4,13 +4,13 @@ Skill de Codex para encontrar hasta diez oportunidades recientes compatibles con
 
 Eco usa un agente. Balanced y Deep amplían las búsquedas y permiten delegar cuando esté autorizado. Se priorizan las últimas 24 horas y se amplía hasta siete días. El resultado puede incluir menos de diez oportunidades. El acceso a cada portal depende de su disponibilidad y de los permisos de red.
 
-## Instalación en PowerShell desde la copia Git local de 1.2
+## Instalación en PowerShell 
 
 Necesitas Codex con acceso web, Git, Node.js 22.13+ de la rama 22 o 23.4+ y npm. Abre una carpeta de trabajo privada y vacía. Conserva la estructura indicada porque el script busca el motor con una ruta relativa.
 
 ```powershell
 
-git clone --branch v1.2.0 "C:/ruta/daily-job-hunter" .agents/skills/daily-job-hunter
+git clone --branch v1.2.0 https://github.com/Jotavh2005/daily-job-hunter.git .agents/skills/daily-job-hunter
 git clone https://github.com/career-ops-hq/career-ops.git herramientas-empleo/career-ops
 Set-Location herramientas-empleo/career-ops
 git checkout fac04c36edd8eb65fc9eb7819ba217ac9ca3ede1
