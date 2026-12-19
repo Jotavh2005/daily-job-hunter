@@ -1,0 +1,86 @@
+import {existsSync, readFileSync, mkdirSync, writeFileSync, renameSync} from 'node:fs';
+import {resolve, join} from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {pathToFileURL} from 'node:url';
+
+const dir = import.meta.dirname;
+const engine = resolve(dir,'../../../../herramientas-empleo/career-ops');
+const day = 86400000;
+const read = file => JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''));
+const norm = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+function keys(j) {
+  const url = new URL(j.url);
+  if(url.protocol !== 'https:' || url.username || url.password) throw Error('URL inválida');
+  url.hash='';
+  for(const k of [...url.searchParams.keys()]) if(/^(utm_.*|trk|fbclid|gclid|referrer)$/i.test(k)) url.searchParams.delete(k);
+  url.searchParams.sort();
+  url.pathname=url.pathname.replace(/\/+$/,'');
+  const ids=[url.href];
+  if(!/^(confidencial|anonim[ao]|sin identificar|confidential)$/.test(norm(j.company)))
+    ids.push([j.company,j.title,j.location].map(norm).join('|'));
+  return ids;
+}
+export function select(rows,history=[],now=Date.now()){
+  const seen=new Set(history.flatMap(h=>h.keys));
+  const candidates=[];
+  for(const j of rows){
+    if(!j || j.verified!==true || j.eligible!==true || !Number.isInteger(j.score) || j.score<1 || j.score>10) continue;
+    if(!['title','company','location','reason','gap','url','published'].every(k=>typeof j[k]==='string' && j[k].trim())) continue;
+    if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/.test(j.published)) continue;
+    const age=now-Date.parse(j.published);
+    if(!(age>=0 && age<=7*day)) continue;
+    try { candidates.push({...j,age,keys:keys(j)}); } catch { continue; }
+  }
+  candidates.sort((a,b)=>Number(a.age>day)-Number(b.age>day)||b.score-a.score||a.age-b.age);
+  const top=[];
+  for(const j of candidates){
+    if(j.keys.some(k=>seen.has(k))) continue;
+    j.keys.forEach(k=>seen.add(k));
+    top.push(j);
+    if(top.length===10) break;
+  }
+  return top;
+}
+function main(){
+  const [cmd,file,flag]=process.argv.slice(2);
+  if(cmd==='scan'){
+    const env={...process.env,CAREER_OPS_CLI:'codex',CAREER_OPS_PORTALS:join(dir,'boards.yml'),CAREER_OPS_SCAN_CONCURRENCY:'3',CAREER_OPS_SCAN_HOST_CONCURRENCY:'2'};
+    const run=args=>spawnSync(process.execPath,args,{cwd:engine,env,encoding:'utf8',timeout:120000});
+    const check=run(['doctor.mjs','--json']);
+    if(check.error || check.status!==0) throw Error(check.error?.message || check.stderr || check.stdout);
+    const info=JSON.parse(check.stdout);
+    if(info.onboardingNeeded || info.dataRootError || info.unpersonalized.length) throw Error(JSON.stringify([info.missing,info.unpersonalized,info.dataRootError]));
+    const scan=run(['scan.mjs','--json','--quiet','--dry-run','--since','7']);
+    if(scan.error) throw scan.error;
+    process.stdout.write(scan.stdout);
+    if(scan.status) console.error(scan.stderr.slice(-1600));
+    process.exitCode=scan.status??1;
+    return;
+  }
+  if(cmd!=='report'||!file|| (flag && flag!=='--save')) throw Error('scan | report archivo.json [--save]');
+  const {jobs,coverage}=read(file);
+  if(!Array.isArray(jobs)||typeof coverage!=='string'||!coverage.trim()) throw Error('Faltan jobs o coverage');
+  const out=join(engine,'reports','daily-job-hunter');
+  const hist=join(out,'history.json');
+  const history=existsSync(hist)?read(hist):[];
+  const now=Date.now();
+  const top=select(jobs,history,now);
+  const stamp=new Date(now).toISOString();
+  const lines=['# Daily Job Hunter · '+new Date(now).toLocaleString('es-VE',{timeZone:'America/Caracas'}),'',coverage,'',top.length+' oportunidades nuevas verificadas.'];
+  for(const [i,j] of top.entries()) lines.push('', '## '+(i+1)+'. '+j.title+' — '+j.company,'',
+    [j.location,j.salary||'Salario sin publicar',j.published,j.score+'/10'].join(' · '),'',
+    j.reason,'','Por revisar — '+j.gap,'','<'+j.url+'>');
+  const report=lines.join('\n');
+  if(flag==='--save'){
+    mkdirSync(out,{recursive:true});
+    const path=join(out,stamp.replace(/:/g,'-')+'.md');
+    writeFileSync(path,report,{flag:'wx'});
+    history.push(...top.map(j=>({keys:j.keys,reported:stamp})));
+    const tmp=hist+'.'+process.pid;
+    writeFileSync(tmp,JSON.stringify(history,null,2));
+    renameSync(tmp,hist);
+    console.error(path);
+  }
+  console.log(report);
+}
+if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) main();
