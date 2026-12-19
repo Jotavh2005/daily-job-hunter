@@ -1,0 +1,25 @@
+{
+  "country": "United States",
+  "zone": "America/Chicago",
+  "locale": "en-US",
+  "languages": [
+    "English"
+  ],
+  "roles": [
+    "Registered Nurse",
+    "Clinical Nurse",
+    "RN"
+  ],
+  "mode": "onsite",
+  "markets": [
+    "Chicago Illinois",
+    "Illinois"
+  ],
+  "sources": [
+    "jobs.nm.org",
+    "jobs.rush.edu",
+    "indeed.com",
+    "linkedin.com"
+  ],
+  "preferences": "Check Illinois RN license, eligibility, shifts and commute."
+}

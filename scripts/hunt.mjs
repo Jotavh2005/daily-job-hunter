@@ -4,12 +4,13 @@ import {spawnSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {meter} from './usage.mjs';
 import {regional} from './venezuela.mjs';
+import {prepare} from './profile.mjs';
 
 const dir = import.meta.dirname;
-const engine = resolve(dir,'../../../../herramientas-empleo/career-ops');
+const engine = process.env.DJH_ENGINE?resolve(process.env.DJH_ENGINE):resolve(dir,'../../../../herramientas-empleo/career-ops');
 const day = 86400000;
 const read = file => JSON.parse(readFileSync(file,'utf8').replace(/^\uFEFF/,''));
-const norm = s => s.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+const norm = s => s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu,' ').trim();
 function keys(j) {
   const url = new URL(j.url);
   if(url.protocol !== 'https:' || url.username || url.password) throw Error('URL inválida');
@@ -48,13 +49,19 @@ export function evidence(j){
   return kinds.includes(j.kind) && ['countryEvidence','statusEvidence','payEvidence','requirementsEvidence'].every(key=>typeof j[key]==='string'&&j[key].trim().length>=8)
     && ['employer','client'].includes(j.source) && j.open===true;
 }
+export function permitted(j,p){
+  if(!j||!evidence(j)||j.adult!==false||/onlyfans|contenido (para )?adulto|adult content|nsfw/i.test([j.company,j.title,j.reason,j.gap].join(' ')))return false;
+  return norm(j.residence||'')===norm(p.country)&&['remote','hybrid','onsite'].includes(j.mode)
+    &&(p.mode==='any'||p.mode===j.mode)&&j.languageOK===true&&j.experienceOK===true;
+}
 async function main(){
   const [cmd,file,flag]=process.argv.slice(2);
-  const out=join(engine,'reports','daily-job-hunter');
+  const {p,out,boardFile}=prepare(engine,dir);
+  if(cmd==='plan')return console.log(join(out,'plan.json'));
   if(cmd==='finish')return meter(out,'end');
   if(cmd==='scan'){
     meter(out,'start');
-    const env={...process.env,CAREER_OPS_CLI:'codex',CAREER_OPS_PORTALS:join(dir,'boards.yml'),CAREER_OPS_SCAN_CONCURRENCY:'3',CAREER_OPS_SCAN_HOST_CONCURRENCY:'2'};
+    const env={...process.env,CAREER_OPS_CLI:'codex',CAREER_OPS_PORTALS:boardFile,CAREER_OPS_SCAN_CONCURRENCY:'3',CAREER_OPS_SCAN_HOST_CONCURRENCY:'2'};
     const run=args=>spawnSync(process.execPath,args,{cwd:engine,env,encoding:'utf8',timeout:240000,maxBuffer:16000000});
     const check=run(['doctor.mjs','--json']);
     if(check.error || check.status!==0) throw Error(check.error?.message || check.stderr || check.stdout);
@@ -62,7 +69,7 @@ async function main(){
     if(info.onboardingNeeded || info.dataRootError || info.unpersonalized.length) throw Error(JSON.stringify([info.missing,info.unpersonalized,info.dataRootError]));
     const scan=run(['scan.mjs','--json','--quiet','--dry-run','--since','7']);
     // Start the regional workers after the synchronous scan so their pipes can drain.
-    const local=regional(out).catch(e=>({error:e.message}));
+    const local=p.useVE?regional(out).catch(e=>({error:e.message})):{enabled:false};
     let receipt;
     try{receipt=JSON.parse(scan.stdout)}catch{receipt={error:scan.error?.message||scan.stderr?.slice(-300)||'Sin respuesta'};}
     writeFileSync(join(out,'scan.json'),JSON.stringify(receipt,null,2));
@@ -78,16 +85,18 @@ async function main(){
   const hist=join(out,'history.json');
   const history=existsSync(hist)?read(hist):[];
   const now=Date.now();
-  const top=select(jobs.filter(j=>j&&evidence(j)),history,now);
+  const top=select(jobs.filter(j=>permitted(j,p)),history,now);
   const stamp=new Date(now).toISOString();
-  const lines=['# Daily Job Hunter · '+new Date(now).toLocaleString('es-VE',{timeZone:'America/Caracas'}),'',coverage,'',top.length+' oportunidades nuevas verificadas.'];
+  const es=p.locale.toLowerCase().startsWith('es');
+  const labels=p.labels??(es?kinds:['Fixed salary','Commission','Freelance','Pay to confirm']);
+  const lines=['# Daily Job Hunter · '+new Date(now).toLocaleString(p.locale,{timeZone:p.zone}),'',coverage,'',top.length+' '+(p.countLabel??(es?'oportunidades nuevas verificadas.':'verified new openings.'))];
   for(const kind of kinds){
     const group=top.filter(j=>j.kind===kind);
     if(!group.length)continue;
-    lines.push('','## '+kind);
+    lines.push('','## '+labels[kinds.indexOf(kind)]);
     for(const j of group) lines.push('', '### '+(top.indexOf(j)+1)+'. '+j.title+' — '+j.company,'',
-    [j.location,j.salary||'Salario sin publicar',j.published,j.score+'/10'].join(' · '),'',
-    j.reason,'',j.countryEvidence+' · '+j.statusEvidence,'',j.payEvidence+' · '+j.requirementsEvidence,'','Por revisar — '+j.gap,'','<'+j.url+'>');
+    [j.location,j.salary||j.payEvidence,j.published,j.score+'/10'].join(' · '),'',
+    j.reason,'',j.countryEvidence+' · '+j.statusEvidence,'',j.payEvidence+' · '+j.requirementsEvidence,'',j.gap,'','<'+j.url+'>');
   }
   const report=lines.join('\n');
   if(flag==='--save'){

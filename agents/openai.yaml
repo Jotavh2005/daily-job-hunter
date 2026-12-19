@@ -1,4 +1,4 @@
 interface:
   display_name: "Daily Job Hunter"
-  short_description: "Busca y prioriza vacantes recientes con Career Ops"
+  short_description: "Find jobs worldwide · Busca empleo por país y profesión"
   default_prompt: "Usa $daily-job-hunter en modo Eco para buscar empleos según mi perfil."

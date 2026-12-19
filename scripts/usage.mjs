@@ -46,7 +46,7 @@ export function meter(out,action){
   if(!existsSync(marker))return;
   const start=JSON.parse(readFileSync(marker,'utf8'));
   const usage=start.value&&value&&start.value.timestamp!==value.timestamp?delta(start.value,value):null;
-  const record={version:'1.1.0',start:start.time,end:time,usage,cutoff:value?.timestamp??null};
+  const record={version:'1.2.0',start:start.time,end:time,usage,cutoff:value?.timestamp??null};
   appendFileSync(join(out,'usage.jsonl'),JSON.stringify(record)+'\n');
   unlinkSync(marker);
   console.error(JSON.stringify(record));

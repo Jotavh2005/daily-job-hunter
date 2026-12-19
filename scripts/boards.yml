@@ -1,6 +1,6 @@
 max_posting_age_days: 7
 title_filter:
-  positive: ["atención", "ventas", "asesor", "call center", "teleoperador", "chat", "asistente", "soporte", "support", "sales", "customer service", "assistant", "appointment setter", "data entry", "inventory"]
+  positive: []
 tracked_companies:
   - name: Valatam
     careers_url: https://apply.workable.com/valatam/
